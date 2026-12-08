@@ -1,6 +1,6 @@
 #include "mbed.h"
 
-int main() {
+void runReceiver() {
     // İlk kurulum ve donanım başlatma işlemleri buraya gelecek
 
     while (true) {

@@ -4,32 +4,40 @@
 #include "mbed.h"
 
 // ==========================================
-// 1. nRF24L01+ Radio Module Pins
-// (Based on the sample code provided on Blackboard)
+// 0. Firmware Role Selection
 // ==========================================
-#define NRF_MOSI_PIN D11
-#define NRF_MISO_PIN D12
-#define NRF_SCK_PIN  D13
-#define NRF_CSN_PIN  D2
-#define NRF_CE_PIN   D4
-#define NRF_IRQ_PIN  D7
+// Comment out this line to build the Receiver firmware instead of the Transmitter.
+#define ROLE_TRANSMITTER
+
+// Note: These are default NXP LPC1768 pin mappings and should be aligned
+// with the final hardware wiring.
+
+// ==========================================
+// 1. nRF24L01+ Radio Module Pins
+// ==========================================
+#define NRF_MOSI_PIN p5
+#define NRF_MISO_PIN p6
+#define NRF_SCK_PIN  p7
+#define NRF_CSN_PIN  p8
+#define NRF_CE_PIN   p9
+#define NRF_IRQ_PIN  p10
 
 // ==========================================
 // 2. Sensor and Buzzer Pins (Transmitter / Receiver)
 // ==========================================
 // Sensor inputs for entry/exit detection on the transmitter device (Logic 1/0)
-#define SENSOR_ENTRY_PIN D5
-#define SENSOR_EXIT_PIN  D6
+#define SENSOR_ENTRY_PIN p11
+#define SENSOR_EXIT_PIN  p12
 
 // Buzzer output for audio signals (PWM or Digital Out)
-#define BUZZER_PIN D8
+#define BUZZER_PIN p21
 
 // ==========================================
 // 3. 7-Segment Display Pins (Receiver Device)
 // ==========================================
 // Clock and Data pins for the 4-digit display module
-#define DISPLAY_CLK_PIN D9
-#define DISPLAY_DIO_PIN D10
+#define DISPLAY_CLK_PIN p27
+#define DISPLAY_DIO_PIN p28
 
 // ==========================================
 // 4. System Constants

@@ -14,5 +14,4 @@ mbed_config.h
 .DS_Store
 Thumbs.db
 
-.mbedignore
 mbed-os/
