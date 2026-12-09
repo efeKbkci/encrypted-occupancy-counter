@@ -117,7 +117,16 @@ public:
     void flushRx(void);
     void flushTx(void);
 
+    // register values captured at the last failed write() (diagnostics)
+    int lastFailConfig() const { return lastFailConfig_; }
+    int lastFailFifo() const { return lastFailFifo_; }
+    int lastFailStatus() const { return lastFailStatus_; }
+
 private:
+    int lastFailConfig_ = -1;
+    int lastFailFifo_ = -1;
+    int lastFailStatus_ = -1;
+
     void init(void);
     int getRegister(int regAddress);
     void setRegister(int regAddress, int regData);

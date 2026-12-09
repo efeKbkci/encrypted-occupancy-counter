@@ -145,7 +145,8 @@ void nRF24L01P::init(void) {
     disable();
     nCS_ = 1;
 
-    spi_.frequency(_NRF24L01P_SPI_MAX_DATA_RATE / 5);
+    // 500 kHz: slow enough for long breadboard jumper wires
+    spi_.frequency(_NRF24L01P_SPI_MAX_DATA_RATE / 20);
     spi_.format(8, 0);
 
     wait_us(_NRF24L01P_TIMING_Tpor_us);
@@ -684,6 +685,10 @@ int nRF24L01P::write(int pipe, const char* data, int count) {
     }
 
     if (!sent) {
+        // diagnostics, captured before the FIFO is flushed
+        lastFailConfig_ = getRegister(_NRF24L01P_REG_CONFIG);
+        lastFailFifo_ = getRegister(_NRF24L01P_REG_FIFO_STATUS);
+        lastFailStatus_ = getStatusRegister();
         flushTx();
     }
 
