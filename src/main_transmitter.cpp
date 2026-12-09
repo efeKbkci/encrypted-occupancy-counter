@@ -7,7 +7,8 @@
 // - Protocol B: sends the timestamped, encrypted exit total
 // - Blue user button: sends new buzzer sounds (encrypted) to the receiver
 // =====================================================================
-#include "config.h"
+#include "app_config.h"
+#include "hal/pinmap.h"
 #include <cstring>
 #include "../lib/Comms/NrfRadioLink.h"
 #include "../lib/Comms/SecureProtocol.h"
@@ -99,6 +100,20 @@ void runTransmitter() {
     // ---- radio ----
     const bool radioOk = radio.init(RADIO_ADDRESS, RADIO_ADDRESS);
     printf("[RADIO] init %s\r\n", radioOk ? "OK" : "FAILED (check nRF wiring)");
+    if (!radioOk) {
+        // read back the TX address: all 0 -> no power / MISO stuck low,
+        // all F -> MISO not connected, other value -> SCK/MOSI/CSN wrong
+        const unsigned long long a = radio.driver().getTxAddress();
+        printf("[RADIO] read back addr hi=%lX lo=%lX (expected hi=1F lo=22676D90)\r\n",
+               (unsigned long)(a >> 32), (unsigned long)(a & 0xFFFFFFFFULL));
+        // second read with a pull-up on MISO:
+        //   all F -> MISO line is floating (MISO or CSN wire open)
+        //   still 0 -> nRF has no power, or MISO is shorted to GND
+        pin_mode(NRF_MISO_PIN, PullUp);
+        const unsigned long long b = radio.driver().getTxAddress();
+        printf("[RADIO] with MISO pull-up hi=%lX lo=%lX\r\n",
+               (unsigned long)(b >> 32), (unsigned long)(b & 0xFFFFFFFFULL));
+    }
     display.showDashes();
 
     sensor.start();
@@ -123,7 +138,26 @@ void runTransmitter() {
     int frame = 0;
     bool firstLinkDone = false;
 
+    int lastPinLevel = -1;
+    Timer radioCheck; radioCheck.start();
+
     while (true) {
+        // radio health check (nRF may reset on a supply dip)
+        if (radioOk && radioCheck.elapsed_time() > 500ms) {
+            radioCheck.reset();
+            if (radio.checkAndRecover()) {
+                printf("[RADIO] nRF had lost its settings - reconfigured (%u)\r\n",
+                       radio.recoveries());
+            }
+        }
+
+        // diagnostics: print the raw sensor pin level whenever it changes
+        const int pinLevel = sensor.isBlocked() ? 1 : 0;
+        if (pinLevel != lastPinLevel) {
+            printf("[SENS] pin %s\r\n", pinLevel ? "ACTIVE (beam broken)" : "idle");
+            lastPinLevel = pinLevel;
+        }
+
         // ---------- 1. people leaving (local sensor) ----------
         const int left = sensor.takeEvents();
         if (left > 0) {
@@ -151,7 +185,15 @@ void runTransmitter() {
                     printf("[KEY ] key exchange failed, retrying\r\n");
                 }
             } else {
-                printf("[AUTH] no valid answer, retrying\r\n");
+                printf("[AUTH] no valid answer, retrying  (radio tx ok=%u fail=%u)\r\n",
+                       radio.txOk(), radio.txFail());
+                if (radio.txFail() > 0) {
+                    // CONFIG=08 -> nRF was reset (power dip while sending)
+                    // FIFO bit4=0 (e.g. 01) -> packet never left: CE wire (D4)
+                    printf("[RADIO] last tx fail: CONFIG=%X FIFO=%X STATUS=%X\r\n",
+                           radio.driver().lastFailConfig(), radio.driver().lastFailFifo(),
+                           radio.driver().lastFailStatus());
+                }
             }
         }
 

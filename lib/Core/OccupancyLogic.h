@@ -4,10 +4,11 @@
 class OccupancyLogic {
     private:
         int currentCount;
-        const int MAX_CAPACITY = 9999;
+        const int MAX_CAPACITY;
 
     public:
-        OccupancyLogic();
+        // capacity: the count at which the building is "FULL"
+        explicit OccupancyLogic(int capacity = 9999);
         void personEntered();
         void personExited();
         int getCount() const;

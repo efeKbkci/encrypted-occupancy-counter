@@ -7,7 +7,8 @@
 // - Plays the enter/exit sounds; sounds can be changed over the air
 // - Answers the 3 protocols: authentication, encrypted data, key exchange
 // =====================================================================
-#include "config.h"
+#include "app_config.h"
+#include "hal/pinmap.h"
 #include "../lib/Comms/NrfRadioLink.h"
 #include "../lib/Comms/SecureProtocol.h"
 #include "../lib/Core/OccupancyLogic.h"
@@ -17,6 +18,19 @@
 #include "../lib/Drivers/Buzzer.h"
 
 namespace {
+
+#if defined(TARGET_LPC1768)
+// On-board status LEDs (this board has no working serial port here):
+//   LED1 = radio init OK, LED2 = toggles on every packet received,
+//   LED3 = transmitter authenticated, LED4 = private key exchanged
+DigitalOut ledRadioOk(LED1, 0);
+DigitalOut ledPacket(LED2, 0);
+DigitalOut ledAuth(LED3, 0);
+DigitalOut ledKey(LED4, 0);
+#define STATUS_LED(led, v) ((led) = (v))
+#else
+#define STATUS_LED(led, v) ((void)0)
+#endif
 
 void updateReceiverDisplay(Display7Seg& display, const OccupancyLogic& logic,
                            Timer& idle, Timer& arrowTimer, int& frame) {
@@ -54,7 +68,7 @@ void runReceiver() {
     static NrfRadioLink radio(NRF_MOSI_PIN, NRF_MISO_PIN, NRF_SCK_PIN,
                               NRF_CSN_PIN, NRF_CE_PIN, NRF_IRQ_PIN);
     static SecureProtocol proto(radio, PRESHARED_K1, PRESHARED_KTX);
-    static OccupancyLogic logic;
+    static OccupancyLogic logic(RECEIVER_FULL_CAPACITY);
 
     // ---- self-test: all segments on + beep ----
     display.start();
@@ -66,6 +80,21 @@ void runReceiver() {
     // ---- radio ----
     const bool radioOk = radio.init(RADIO_ADDRESS, RADIO_ADDRESS);
     printf("[RADIO] init %s\r\n", radioOk ? "OK" : "FAILED (check nRF wiring)");
+    STATUS_LED(ledRadioOk, radioOk ? 1 : 0);
+    if (!radioOk) {
+        // read back the TX address: all 0 -> no power / MISO stuck low,
+        // all F -> MISO not connected, other value -> SCK/MOSI/CSN wrong
+        const unsigned long long a = radio.driver().getTxAddress();
+        printf("[RADIO] read back addr hi=%lX lo=%lX (expected hi=1F lo=22676D90)\r\n",
+               (unsigned long)(a >> 32), (unsigned long)(a & 0xFFFFFFFFULL));
+        // second read with a pull-up on MISO:
+        //   all F -> MISO line is floating (MISO or CSN wire open)
+        //   still 0 -> nRF has no power, or MISO is shorted to GND
+        pin_mode(NRF_MISO_PIN, PullUp);
+        const unsigned long long b = radio.driver().getTxAddress();
+        printf("[RADIO] with MISO pull-up hi=%lX lo=%lX\r\n",
+               (unsigned long)(b >> 32), (unsigned long)(b & 0xFFFFFFFFULL));
+    }
     if (!radioOk) {
         display.showDashes();
         ThisThread::sleep_for(2s);
@@ -88,7 +117,18 @@ void runReceiver() {
 
     display.showNumber(0);
 
+    Timer radioCheck; radioCheck.start();
+
     while (true) {
+        // ---------- 0. radio health check (nRF may reset on a supply dip) ----------
+        if (radioOk && radioCheck.elapsed_time() > 500ms) {
+            radioCheck.reset();
+            if (radio.checkAndRecover()) {
+                printf("[RADIO] nRF had lost its settings - reconfigured (%u)\r\n",
+                       radio.recoveries());
+            }
+        }
+
         // ---------- 1. people entering (local sensor) ----------
         const int entered = sensor.takeEvents();
         if (entered > 0) {
@@ -104,6 +144,9 @@ void runReceiver() {
         for (int k = 0; k < 3 && radio.hasPacket(); k++) {
             DataMessage msg;
             bool hasData = false;
+#if defined(TARGET_LPC1768)
+            ledPacket = !ledPacket;
+#endif
             proto.pollReceiver(&msg, &hasData);
 
             // Protocol A finished: a transmitter proved it knows K1
@@ -113,12 +156,14 @@ void runReceiver() {
                 lastTimestamp = 0;              // new session, new clock
                 heardOnce = true;
                 lastHeard.reset();
+                STATUS_LED(ledAuth, 1);
                 printf("[AUTH] transmitter authenticated\r\n");
             }
 
             // Protocol C finished: private key Kr is ready
             if (proto.hasPrivateKey() != hadKey) {
                 hadKey = proto.hasPrivateKey();
+                STATUS_LED(ledKey, hadKey ? 1 : 0);
                 printf("[KEY ] private key %s\r\n", hadKey ? "exchanged" : "cleared");
             }
 

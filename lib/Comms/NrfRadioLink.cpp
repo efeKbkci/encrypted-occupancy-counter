@@ -11,6 +11,19 @@ NrfRadioLink::NrfRadioLink(PinName mosi,
     : radio_(mosi, miso, sck, csn, ce, irq) {}
 
 bool NrfRadioLink::init(uint64_t txAddr, uint64_t rxAddr) {
+    txAddr_ = txAddr;
+    rxAddr_ = rxAddr;
+    configured_ = true;
+
+    // Set every option explicitly, so this also works after the nRF has
+    // been reset to its power-on defaults (auto-ack on, retries on, ...).
+    radio_.disable();
+    radio_.disableAllRxPipes();
+    radio_.disableAutoAcknowledge();
+    radio_.disableAutoRetransmit();
+    radio_.disableDynamicPayload();
+    radio_.setRfFrequency();
+    radio_.setCrcWidth();
     radio_.powerUp();
     radio_.setRfOutputPower(NRF24L01P_TX_PWR_MINUS_6_DB);
     radio_.setAirDataRate(NRF24L01P_DATARATE_2_MBPS);
@@ -31,6 +44,24 @@ bool NrfRadioLink::init(uint64_t txAddr, uint64_t rxAddr) {
             static_cast<int>(IRadioLink::PACKET_SIZE));
 }
 
+bool NrfRadioLink::checkAndRecover() {
+    if (!configured_) {
+        return false;
+    }
+    const bool ok =
+        (radio_.getAirDataRate() == NRF24L01P_DATARATE_2_MBPS) &&
+        (radio_.getTransferSize(NRF24L01P_PIPE_P0) ==
+         static_cast<int>(IRadioLink::PACKET_SIZE)) &&
+        (radio_.getRxAddress(NRF24L01P_PIPE_P0) ==
+         static_cast<unsigned long long>(rxAddr_));
+    if (ok) {
+        return false;
+    }
+    init(txAddr_, rxAddr_);
+    ++recoveries_;
+    return true;
+}
+
 bool NrfRadioLink::sendPacket(const uint8_t* data, size_t len) {
     if (data == nullptr || len == 0u || len > IRadioLink::PACKET_SIZE) {
         return false;
@@ -47,7 +78,13 @@ bool NrfRadioLink::sendPacket(const uint8_t* data, size_t len) {
     radio_.setReceiveMode();
     radio_.enable();
 
-    return written == static_cast<int>(IRadioLink::PACKET_SIZE);
+    const bool ok = (written == static_cast<int>(IRadioLink::PACKET_SIZE));
+    if (ok) {
+        ++txOk_;
+    } else {
+        ++txFail_;
+    }
+    return ok;
 }
 
 bool NrfRadioLink::hasPacket() {

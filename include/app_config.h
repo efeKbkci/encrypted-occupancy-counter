@@ -1,5 +1,5 @@
-#ifndef CONFIG_H
-#define CONFIG_H
+#ifndef APP_CONFIG_H
+#define APP_CONFIG_H
 
 #include "mbed.h"
 #include <cstdint>
@@ -83,7 +83,7 @@
   #define USER_BUTTON_PIN BUTTON1
 
 #else
-  #error "Unsupported board: add a pin section for it in config.h"
+  #error "Unsupported board: add a pin section for it in app_config.h"
 #endif
 
 // =====================================================================
@@ -104,7 +104,11 @@
 // =====================================================================
 // 3. System constants
 // =====================================================================
+// Upper limit of the transmitter's exit counter (and of any shown number)
 #define MAX_BUILDING_CAPACITY 9999
+
+// Receiver (LPC1768) shows "FULL" when this many people are inside
+#define RECEIVER_FULL_CAPACITY 10
 
 // Show moving arrows after this many ms with no people
 #define IDLE_ARROWS_MS 5000
@@ -136,4 +140,4 @@ static const uint8_t PRESHARED_KTX[16] = {
     0x90, 0x3D, 0xE8, 0x16, 0x4A, 0xB7, 0x62, 0x05
 };
 
-#endif // CONFIG_H
+#endif // APP_CONFIG_H

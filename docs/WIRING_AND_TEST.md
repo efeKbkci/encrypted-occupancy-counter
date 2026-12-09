@@ -6,7 +6,7 @@
 | mbed LPC1768 | RECEIVER | Entry (+1), shows people inside |
 | NUCLEO-F411RE | TRANSMITTER | Exit (sends exit total, encrypted) |
 
-The role is chosen automatically from the build target (see `include/config.h`).
+The role is chosen automatically from the build target (see `include/app_config.h`).
 
 ## Pins
 | Part | LPC1768 (receiver) | NUCLEO-F411RE (transmitter) |
@@ -35,7 +35,7 @@ The role is chosen automatically from the build target (see `include/config.h`).
    receiver occupancy -1.
 5. Break the entry beam: receiver occupancy +1, two short high beeps.
 6. 5 s with no people: number and moving arrows alternate.
-7. Occupancy 9999: `FULL`.
+7. Occupancy reaches `RECEIVER_FULL_CAPACITY` (10): `FULL`.
 8. Press the blue button on the Nucleo: new sounds are sent encrypted;
    the receiver plays the new sound.
 

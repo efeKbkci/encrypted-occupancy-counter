@@ -1,8 +1,7 @@
 #include "OccupancyLogic.h"
 
-OccupancyLogic::OccupancyLogic() {
-    currentCount = 0;
-}
+OccupancyLogic::OccupancyLogic(int capacity)
+    : currentCount(0), MAX_CAPACITY(capacity) {}
 
 void OccupancyLogic::personEntered() {
     if (currentCount < MAX_CAPACITY) {
